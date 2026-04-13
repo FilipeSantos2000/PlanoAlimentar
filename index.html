@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Plano Alimentar</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f0f2f5; color: #333; }
+
+        /* Tabs */
+        .tabs { display: flex; background: #2e7d32; padding: 0; }
+        .tabs button {
+            padding: 14px 28px; border: none; background: transparent; color: rgba(255,255,255,0.7);
+            font-size: 15px; font-weight: 600; cursor: pointer; transition: all 0.2s;
+            border-bottom: 3px solid transparent; position: relative;
+        }
+        .tabs button:hover { background: rgba(255,255,255,0.1); color: #fff; }
+        .tabs button.active { color: #fff; border-bottom-color: #fff; background: rgba(255,255,255,0.1); }
+
+        .tab-content { display: none; padding: 24px; max-width: 1400px; margin: 0 auto; }
+        .tab-content.active { display: block; }
+
+        /* Header bar */
+        .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+        .section-header h2 { font-size: 22px; color: #2e7d32; }
+
+        /* Buttons */
+        .btn {
+            padding: 8px 18px; border: none; border-radius: 6px; font-size: 14px;
+            font-weight: 600; cursor: pointer; transition: all 0.2s;
+        }
+        .btn-primary { background: #2e7d32; color: #fff; }
+        .btn-primary:hover { background: #1b5e20; }
+        .btn-danger { background: #c62828; color: #fff; }
+        .btn-danger:hover { background: #b71c1c; }
+        .btn-sm { padding: 4px 10px; font-size: 12px; }
+
+        /* Tables */
+        .table-wrapper { overflow-x: auto; background: #fff; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        thead { background: #2e7d32; color: #fff; }
+        th { padding: 12px 10px; text-align: left; font-weight: 600; white-space: nowrap; }
+        td { padding: 8px 10px; border-bottom: 1px solid #e8e8e8; }
+        tbody tr:hover { background: #f5f5f5; }
+        .num { text-align: right; }
+        th.num { text-align: right; }
+
+        /* Totals row */
+        .totals-row { background: #2e7d32 !important; color: #fff; font-weight: 700; }
+        .totals-row td { border-bottom: none; }
+
+        /* Modal */
+        .modal-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5); z-index: 1000; justify-content: center; align-items: center;
+        }
+        .modal-overlay.active { display: flex; }
+        .modal {
+            background: #fff; border-radius: 12px; padding: 28px; width: 90%; max-width: 650px;
+            max-height: 85vh; overflow-y: auto; box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+        }
+        .modal h3 { margin-bottom: 20px; color: #2e7d32; font-size: 20px; }
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .form-group { display: flex; flex-direction: column; }
+        .form-group.full { grid-column: 1 / -1; }
+        .form-group label { font-size: 12px; font-weight: 600; margin-bottom: 4px; color: #555; }
+        .form-group input, .form-group select {
+            padding: 8px 12px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px;
+        }
+        .form-group input:focus, .form-group select:focus { outline: none; border-color: #2e7d32; }
+        .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+
+        /* Meal/Plan item list */
+        .item-list { margin: 12px 0; }
+        .item-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+        .item-row select { flex: 1; padding: 8px; border: 1px solid #ddd; border-radius: 6px; }
+        .item-row input { width: 80px; padding: 8px; border: 1px solid #ddd; border-radius: 6px; text-align: right; }
+
+        /* Filter bar */
+        .filter-bar { display: flex; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+        .filter-bar input, .filter-bar select {
+            padding: 8px 14px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px;
+        }
+
+        /* Category badges */
+        .badge {
+            display: inline-block; padding: 2px 10px; border-radius: 12px;
+            font-size: 11px; font-weight: 600; color: #fff;
+        }
+
+        /* Sortable columns */
+        th.sortable { cursor: pointer; user-select: none; position: relative; padding-right: 20px; }
+        th.sortable:hover { background: rgba(255,255,255,0.15); }
+        th.sortable::after { content: '⇅'; position: absolute; right: 4px; opacity: 0.5; font-size: 11px; }
+        th.sortable.asc::after { content: '▲'; opacity: 1; }
+        th.sortable.desc::after { content: '▼'; opacity: 1; }
+
+        /* Category manager */
+        .cat-list { margin: 12px 0; }
+        .cat-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; padding: 6px 10px; background: #f9f9f9; border-radius: 6px; }
+        .cat-row input[type="text"] { flex: 1; padding: 6px 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; }
+        .cat-row input[type="color"] { width: 36px; height: 32px; border: 1px solid #ddd; border-radius: 6px; cursor: pointer; padding: 2px; }
+        .cat-color-preview { width: 16px; height: 16px; border-radius: 50%; display: inline-block; margin-right: 4px; vertical-align: middle; }
+
+        /* Scroll hint for tables on mobile */
+        .table-wrapper { position: relative; -webkit-overflow-scrolling: touch; }
+
+        /* Data toolbar */
+        .data-toolbar {
+            display: flex; justify-content: flex-end; gap: 8px; padding: 10px 24px;
+            max-width: 1400px; margin: 0 auto; flex-wrap: wrap;
+        }
+        .btn-toolbar {
+            padding: 6px 14px; border: 1px solid #ddd; border-radius: 6px; font-size: 12px;
+            font-weight: 600; cursor: pointer; background: #fff; color: #555; transition: all 0.2s;
+        }
+        .btn-toolbar:hover { background: #f0f0f0; border-color: #bbb; }
+        .scroll-hint {
+            display: none; position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+            background: rgba(0,0,0,0.5); color: #fff; padding: 6px 10px; border-radius: 20px;
+            font-size: 11px; pointer-events: none; z-index: 5; white-space: nowrap;
+            animation: fadeHint 2.5s ease-in-out forwards;
+        }
+        @keyframes fadeHint {
+            0% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; }
+        }
+
+        /* ==================== RESPONSIVE ==================== */
+
+        /* Tablet */
+        @media (max-width: 1024px) {
+            .tab-content { padding: 16px; }
+            table { font-size: 12px; }
+            th { padding: 10px 8px; }
+            td { padding: 6px 8px; }
+        }
+
+        /* Mobile */
+        @media (max-width: 768px) {
+            /* Tabs: equal width, compact */
+            .tabs { flex-wrap: nowrap; }
+            .tabs button {
+                flex: 1; padding: 12px 6px; font-size: 12px; text-align: center;
+                white-space: nowrap; border-bottom-width: 2px;
+            }
+
+            .tab-content { padding: 12px 8px; }
+
+            /* Section header: stack vertically */
+            .section-header { flex-direction: column; align-items: flex-start; gap: 10px; }
+            .section-header h2 { font-size: 18px; }
+            .section-header > div { display: flex; gap: 8px; width: 100%; }
+            .section-header > div .btn { flex: 1; text-align: center; font-size: 13px; padding: 10px 8px; }
+
+            /* Filter bar: full width inputs */
+            .filter-bar { flex-direction: column; gap: 8px; }
+            .filter-bar input, .filter-bar select { width: 100%; font-size: 15px; padding: 10px 14px; }
+
+            /* Tables */
+            table { font-size: 12px; min-width: 700px; }
+            th { padding: 10px 6px; font-size: 11px; }
+            td { padding: 8px 6px; }
+            .scroll-hint { display: block; }
+
+            /* Modal: full screen on mobile */
+            .modal {
+                width: 100%; max-width: 100%; height: 100%; max-height: 100%;
+                border-radius: 0; padding: 20px 16px;
+            }
+            .modal h3 { font-size: 18px; }
+            .form-grid { grid-template-columns: 1fr; gap: 10px; }
+            .form-group input, .form-group select { font-size: 16px; padding: 10px 12px; }
+            .modal-actions { flex-direction: column; }
+            .modal-actions .btn { width: 100%; padding: 12px; font-size: 15px; text-align: center; }
+
+            /* Item rows in modals */
+            .item-row { flex-wrap: wrap; }
+            .item-row select { flex: 1 1 100%; font-size: 14px; padding: 10px; }
+            .item-row input { width: 100px; font-size: 14px; padding: 10px; }
+
+            /* Category rows */
+            .cat-row { flex-wrap: wrap; }
+            .cat-row input[type="text"] { flex: 1 1 calc(100% - 90px); font-size: 14px; padding: 10px; }
+            .cat-row input[type="color"] { width: 42px; height: 38px; }
+
+            /* Buttons touch-friendly */
+            .btn { min-height: 40px; }
+            .btn-sm { min-height: 34px; padding: 6px 12px; font-size: 13px; }
+
+            /* Data toolbar mobile */
+            .data-toolbar { padding: 8px; justify-content: center; }
+            .btn-toolbar { flex: 1; text-align: center; font-size: 11px; padding: 8px 6px; }
+        }
+
+        /* Small phones */
+        @media (max-width: 400px) {
+            .tabs button { font-size: 11px; padding: 10px 4px; }
+            .tab-content { padding: 8px 4px; }
+            .section-header h2 { font-size: 16px; }
+            table { min-width: 600px; font-size: 11px; }
+            .modal { padding: 16px 10px; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="tabs">
+    <button class="active" onclick="switchTab('produtos')">🥗 Produtos</button>
+    <button onclick="switchTab('refeicoes')">🍽️ Refeições</button>
+    <button onclick="switchTab('plano')">📋 Plano Diário</button>
+</div>
+
+<!-- Data toolbar -->
+<div class="data-toolbar">
+    <button class="btn btn-toolbar" onclick="exportData()">📥 Exportar</button>
+    <button class="btn btn-toolbar" onclick="document.getElementById('import-file').click()">📤 Importar</button>
+    <input type="file" id="import-file" accept=".json" style="display:none" onchange="importData(event)">
+</div>
+
+<!-- TAB 1: PRODUTOS -->
+<div id="tab-produtos" class="tab-content active">
+    <div class="section-header">
+        <h2>Produtos Alimentares</h2>
+        <div>
+            <button class="btn btn-primary" onclick="openCategoryModal()" style="margin-right:8px;">⚙️ Categorias</button>
+            <button class="btn btn-primary" onclick="openProductModal()">+ Adicionar Produto</button>
+        </div>
+    </div>
+    <div class="filter-bar">
+        <input type="text" id="filter-name" placeholder="Pesquisar produto..." oninput="renderProducts()">
+        <select id="filter-category" onchange="renderProducts()">
+            <option value="">Todas as categorias</option>
+        </select>
+    </div>
+    <div class="table-wrapper" id="products-table-wrapper">
+        <span class="scroll-hint">← Desliza →</span>
+        <table>
+            <thead>
+                <tr>
+                    <th class="sortable" data-sort="name" onclick="sortProducts('name')">Produto</th>
+                    <th>Categoria</th>
+                    <th>Marca</th>
+                    <th class="num sortable" data-sort="calories" onclick="sortProducts('calories')">Calorias/100g</th>
+                    <th class="num sortable" data-sort="fat" onclick="sortProducts('fat')">Gorduras totais</th>
+                    <th class="num sortable" data-sort="satfat" onclick="sortProducts('satfat')">Gord. saturadas</th>
+                    <th class="num sortable" data-sort="carbs" onclick="sortProducts('carbs')">Hidratos totais</th>
+                    <th class="num sortable" data-sort="sugar" onclick="sortProducts('sugar')">Hid. açúcares</th>
+                    <th class="num sortable" data-sort="fiber" onclick="sortProducts('fiber')">Fibra</th>
+                    <th class="num sortable" data-sort="protein" onclick="sortProducts('protein')">Proteína</th>
+                    <th class="num sortable" data-sort="salt" onclick="sortProducts('salt')">Sal</th>
+                    <th>Ações</th>
+                </tr>
+            </thead>
+            <tbody id="products-body"></tbody>
+        </table>
+    </div>
+</div>
+
+<!-- TAB 2: REFEIÇÕES -->
+<div id="tab-refeicoes" class="tab-content">
+    <div class="section-header">
+        <h2>Refeições</h2>
+        <button class="btn btn-primary" onclick="openMealModal()">+ Criar Refeição</button>
+    </div>
+    <div id="meals-container"></div>
+</div>
+
+<!-- TAB 3: PLANO DIÁRIO -->
+<div id="tab-plano" class="tab-content">
+    <div class="section-header">
+        <h2>Plano Alimentar Diário</h2>
+        <button class="btn btn-primary" onclick="openPlanModal()">+ Criar Plano</button>
+    </div>
+    <div id="plans-container"></div>
+</div>
+
+<!-- MODAL: PRODUTO -->
+<div class="modal-overlay" id="modal-product">
+    <div class="modal">
+        <h3 id="product-modal-title">Adicionar Produto</h3>
+        <input type="hidden" id="prod-edit-index" value="-1">
+        <div class="form-grid">
+            <div class="form-group full">
+                <label>Produto</label>
+                <input type="text" id="prod-name" placeholder="Nome do produto">
+            </div>
+            <div class="form-group">
+                <label>Categoria</label>
+                <select id="prod-category"></select>
+            </div>
+            <div class="form-group">
+                <label>Marca</label>
+                <input type="text" id="prod-brand" placeholder="Marca">
+            </div>
+            <div class="form-group">
+                <label>Calorias / 100g</label>
+                <input type="number" id="prod-calories" step="0.01">
+            </div>
+            <div class="form-group">
+                <label>Gorduras totais (g)</label>
+                <input type="number" id="prod-fat" step="0.01">
+            </div>
+            <div class="form-group">
+                <label>Gorduras saturadas (g)</label>
+                <input type="number" id="prod-satfat" step="0.01">
+            </div>
+            <div class="form-group">
+                <label>Hidratos totais (g)</label>
+                <input type="number" id="prod-carbs" step="0.01">
+            </div>
+            <div class="form-group">
+                <label>Hidratos açúcares (g)</label>
+                <input type="number" id="prod-sugar" step="0.01">
+            </div>
+            <div class="form-group">
+                <label>Fibra (g)</label>
+                <input type="number" id="prod-fiber" step="0.01">
+            </div>
+            <div class="form-group">
+                <label>Proteína (g)</label>
+                <input type="number" id="prod-protein" step="0.01">
+            </div>
+            <div class="form-group">
+                <label>Sal (g)</label>
+                <input type="number" id="prod-salt" step="0.01">
+            </div>
+        </div>
+        <div class="modal-actions">
+            <button class="btn btn-danger" onclick="closeModal('modal-product')">Cancelar</button>
+            <button class="btn btn-primary" onclick="saveProduct()">Guardar</button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: REFEIÇÃO -->
+<div class="modal-overlay" id="modal-meal">
+    <div class="modal">
+        <h3 id="meal-modal-title">Criar Refeição</h3>
+        <input type="hidden" id="meal-edit-index" value="-1">
+        <div class="form-group full" style="margin-bottom:12px;">
+            <label>Nome da Refeição</label>
+            <input type="text" id="meal-name" placeholder="Ex: Pequeno-almoço">
+        </div>
+        <label style="font-size:12px;font-weight:600;color:#555;">Produtos</label>
+        <div class="item-list" id="meal-items"></div>
+        <button class="btn btn-primary btn-sm" onclick="addMealItem()" style="margin-bottom:8px;">+ Produto</button>
+        <div class="modal-actions">
+            <button class="btn btn-danger" onclick="closeModal('modal-meal')">Cancelar</button>
+            <button class="btn btn-primary" onclick="saveMeal()">Guardar</button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: PLANO -->
+<div class="modal-overlay" id="modal-plan">
+    <div class="modal">
+        <h3 id="plan-modal-title">Criar Plano Diário</h3>
+        <input type="hidden" id="plan-edit-index" value="-1">
+        <div class="form-group full" style="margin-bottom:12px;">
+            <label>Nome do Plano</label>
+            <input type="text" id="plan-name" placeholder="Ex: Dia de treino">
+        </div>
+        <label style="font-size:12px;font-weight:600;color:#555;">Refeições</label>
+        <div class="item-list" id="plan-items"></div>
+        <button class="btn btn-primary btn-sm" onclick="addPlanItem()" style="margin-bottom:8px;">+ Refeição</button>
+        <div class="modal-actions">
+            <button class="btn btn-danger" onclick="closeModal('modal-plan')">Cancelar</button>
+            <button class="btn btn-primary" onclick="savePlan()">Guardar</button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: CATEGORIAS -->
+<div class="modal-overlay" id="modal-categories">
+    <div class="modal">
+        <h3>Gerir Categorias</h3>
+        <p style="font-size:13px;color:#666;margin-bottom:12px;">Define as categorias e as suas cores para os produtos alimentares.</p>
+        <div class="cat-list" id="cat-list"></div>
+        <button class="btn btn-primary btn-sm" onclick="addCategoryRow()" style="margin-bottom:8px;">+ Nova Categoria</button>
+        <div class="modal-actions">
+            <button class="btn btn-danger" onclick="closeModal('modal-categories')">Cancelar</button>
+            <button class="btn btn-primary" onclick="saveCategories()">Guardar</button>
+        </div>
+    </div>
+</div>
+
+<script>
+// ==================== DATA ====================
+const STORAGE_KEY = 'planoAlimentar';
+
+const DEFAULT_DATA = {
+    categories: [
+        { name: "Proteína", color: "#e53935" },
+        { name: "Hidratos", color: "#fb8c00" },
+        { name: "Doces e Sobremesas", color: "#8e24aa" },
+        { name: "Outros", color: "#757575" },
+    ],
+    products: [],
+    meals: [],
+    plans: []
+};
+
+function loadData() {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+        const d = JSON.parse(saved);
+        if (!d.categories) {
+            d.categories = JSON.parse(JSON.stringify(DEFAULT_DATA.categories));
+        }
+        return d;
+    }
+    return JSON.parse(JSON.stringify(DEFAULT_DATA));
+}
+
+let data = loadData();
+function saveData() { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
+
+// ==================== TABS ====================
+function switchTab(tab) {
+    document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tabs button').forEach(b => b.classList.remove('active'));
+    document.getElementById('tab-' + tab).classList.add('active');
+    const tabs = ['produtos', 'refeicoes', 'plano'];
+    document.querySelectorAll('.tabs button')[tabs.indexOf(tab)].classList.add('active');
+    if (tab === 'produtos') renderProducts();
+    if (tab === 'refeicoes') renderMeals();
+    if (tab === 'plano') renderPlans();
+}
+
+// ==================== MODAL HELPERS ====================
+function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+function openModal(id) { document.getElementById(id).classList.add('active'); }
+
+// ==================== PRODUCTS ====================
+let sortState = { key: null, dir: 'asc' };
+
+function getCategoryColor(catName) {
+    const cat = data.categories.find(c => c.name === catName);
+    return cat ? cat.color : '#757575';
+}
+
+function getCategoryBadge(cat) {
+    return `<span class="badge" style="background:${getCategoryColor(cat)}">${cat}</span>`;
+}
+
+function sortProducts(key) {
+    if (sortState.key === key) {
+        sortState.dir = sortState.dir === 'asc' ? 'desc' : 'asc';
+    } else {
+        sortState.key = key;
+        sortState.dir = 'asc';
+    }
+    renderProducts();
+}
+
+function renderProducts() {
+    const nameFilter = document.getElementById('filter-name').value.toLowerCase();
+    const catFilter = document.getElementById('filter-category').value;
+
+    // Update category filter options
+    const cats = [...new Set(data.products.map(p => p.category))].sort();
+    const catSelect = document.getElementById('filter-category');
+    const currentVal = catSelect.value;
+    catSelect.innerHTML = '<option value="">Todas as categorias</option>' +
+        cats.map(c => `<option value="${c}" ${c === currentVal ? 'selected' : ''}>${c}</option>`).join('');
+
+    let filtered = data.products
+        .map((p, i) => ({ ...p, _idx: i }))
+        .filter(p => {
+            const matchName = p.name.toLowerCase().includes(nameFilter);
+            const matchCat = !catFilter || p.category === catFilter;
+            return matchName && matchCat;
+        });
+
+    // Apply sorting
+    if (sortState.key) {
+        filtered.sort((a, b) => {
+            let va = a[sortState.key], vb = b[sortState.key];
+            if (sortState.key === 'name') {
+                va = (va || '').toLowerCase(); vb = (vb || '').toLowerCase();
+                return sortState.dir === 'asc' ? va.localeCompare(vb) : vb.localeCompare(va);
+            }
+            va = va || 0; vb = vb || 0;
+            return sortState.dir === 'asc' ? va - vb : vb - va;
+        });
+    }
+
+    // Update sort indicators
+    document.querySelectorAll('#tab-produtos th.sortable').forEach(th => {
+        th.classList.remove('asc', 'desc');
+        if (th.dataset.sort === sortState.key) th.classList.add(sortState.dir);
+    });
+
+    const tbody = document.getElementById('products-body');
+    tbody.innerHTML = filtered.map(p => {
+        const realIdx = p._idx;
+        return `<tr>
+            <td><strong>${p.name}</strong></td>
+            <td>${getCategoryBadge(p.category)}</td>
+            <td>${p.brand}</td>
+            <td class="num">${fmt(p.calories)}</td>
+            <td class="num">${fmt(p.fat)}</td>
+            <td class="num">${fmt(p.satfat)}</td>
+            <td class="num">${fmt(p.carbs)}</td>
+            <td class="num">${fmt(p.sugar)}</td>
+            <td class="num">${fmt(p.fiber)}</td>
+            <td class="num">${fmt(p.protein)}</td>
+            <td class="num">${fmt(p.salt)}</td>
+            <td>
+                <button class="btn btn-primary btn-sm" onclick="editProduct(${realIdx})">✏️</button>
+                <button class="btn btn-danger btn-sm" onclick="deleteProduct(${realIdx})">🗑️</button>
+            </td>
+        </tr>`;
+    }).join('');
+}
+
+function fmt(v) { return v ? parseFloat(v.toFixed(3)).toString() : '0'; }
+
+function openProductModal(idx) {
+    document.getElementById('product-modal-title').textContent = idx !== undefined ? 'Editar Produto' : 'Adicionar Produto';
+    document.getElementById('prod-edit-index').value = idx !== undefined ? idx : -1;
+    const p = idx !== undefined ? data.products[idx] : {};
+    // Populate category select
+    const catSel = document.getElementById('prod-category');
+    catSel.innerHTML = data.categories.map(c =>
+        `<option value="${c.name}" ${c.name === (p.category || data.categories[0]?.name) ? 'selected' : ''}>${c.name}</option>`
+    ).join('');
+    document.getElementById('prod-name').value = p.name || '';
+    document.getElementById('prod-brand').value = p.brand || '';
+    document.getElementById('prod-calories').value = p.calories || '';
+    document.getElementById('prod-fat').value = p.fat || '';
+    document.getElementById('prod-satfat').value = p.satfat || '';
+    document.getElementById('prod-carbs').value = p.carbs || '';
+    document.getElementById('prod-sugar').value = p.sugar || '';
+    document.getElementById('prod-fiber').value = p.fiber || '';
+    document.getElementById('prod-protein').value = p.protein || '';
+    document.getElementById('prod-salt').value = p.salt || '';
+    openModal('modal-product');
+}
+
+function editProduct(idx) { openProductModal(idx); }
+
+function saveProduct() {
+    const idx = parseInt(document.getElementById('prod-edit-index').value);
+    const p = {
+        name: document.getElementById('prod-name').value.trim(),
+        category: document.getElementById('prod-category').value,
+        brand: document.getElementById('prod-brand').value.trim(),
+        calories: parseFloat(document.getElementById('prod-calories').value) || 0,
+        fat: parseFloat(document.getElementById('prod-fat').value) || 0,
+        satfat: parseFloat(document.getElementById('prod-satfat').value) || 0,
+        carbs: parseFloat(document.getElementById('prod-carbs').value) || 0,
+        sugar: parseFloat(document.getElementById('prod-sugar').value) || 0,
+        fiber: parseFloat(document.getElementById('prod-fiber').value) || 0,
+        protein: parseFloat(document.getElementById('prod-protein').value) || 0,
+        salt: parseFloat(document.getElementById('prod-salt').value) || 0,
+    };
+    if (!p.name) { alert('Introduz o nome do produto.'); return; }
+    if (idx >= 0) data.products[idx] = p;
+    else data.products.push(p);
+    saveData(); renderProducts(); closeModal('modal-product');
+}
+
+function deleteProduct(idx) {
+    if (!confirm(`Eliminar "${data.products[idx].name}"?`)) return;
+    data.products.splice(idx, 1);
+    // Fix meal references
+    data.meals.forEach(m => {
+        m.items = m.items.filter(it => it.productIndex !== idx);
+        m.items.forEach(it => { if (it.productIndex > idx) it.productIndex--; });
+    });
+    saveData(); renderProducts();
+}
+
+// ==================== MEALS ====================
+function calcMealNutrition(meal) {
+    const totals = { calories:0, fat:0, satfat:0, carbs:0, sugar:0, fiber:0, protein:0, salt:0 };
+    meal.items.forEach(it => {
+        const p = data.products[it.productIndex];
+        if (!p) return;
+        const factor = it.quantity / 100;
+        totals.calories += p.calories * factor;
+        totals.fat += p.fat * factor;
+        totals.satfat += p.satfat * factor;
+        totals.carbs += p.carbs * factor;
+        totals.sugar += p.sugar * factor;
+        totals.fiber += p.fiber * factor;
+        totals.protein += p.protein * factor;
+        totals.salt += p.salt * factor;
+    });
+    return totals;
+}
+
+function renderMeals() {
+    const container = document.getElementById('meals-container');
+    if (data.meals.length === 0) {
+        container.innerHTML = '<p style="color:#888;text-align:center;padding:40px;">Nenhuma refeição criada. Clica em "+ Criar Refeição" para começar.</p>';
+        return;
+    }
+    container.innerHTML = data.meals.map((meal, mi) => {
+        const totals = calcMealNutrition(meal);
+        const rows = meal.items.map(it => {
+            const p = data.products[it.productIndex];
+            if (!p) return '';
+            const f = it.quantity / 100;
+            return `<tr>
+                <td>${p.name}</td>
+                <td class="num">${it.quantity}g</td>
+                <td class="num">${fmt(p.calories * f)}</td>
+                <td class="num">${fmt(p.fat * f)}</td>
+                <td class="num">${fmt(p.satfat * f)}</td>
+                <td class="num">${fmt(p.carbs * f)}</td>
+                <td class="num">${fmt(p.sugar * f)}</td>
+                <td class="num">${fmt(p.fiber * f)}</td>
+                <td class="num">${fmt(p.protein * f)}</td>
+                <td class="num">${fmt(p.salt * f)}</td>
+            </tr>`;
+        }).join('');
+
+        return `<div style="margin-bottom:24px;">
+            <div class="section-header">
+                <h2 style="font-size:18px;">${meal.name}</h2>
+                <div>
+                    <button class="btn btn-primary btn-sm" onclick="editMeal(${mi})">✏️ Editar</button>
+                    <button class="btn btn-danger btn-sm" onclick="deleteMeal(${mi})">🗑️ Eliminar</button>
+                </div>
+            </div>
+            <div class="table-wrapper">
+                <span class="scroll-hint">← Desliza →</span>
+                <table>
+                    <thead><tr>
+                        <th>Produto</th><th class="num">Quantidade</th><th class="num">Calorias</th>
+                        <th class="num">Gord. totais</th><th class="num">Gord. sat.</th>
+                        <th class="num">Hidratos</th><th class="num">Açúcares</th>
+                        <th class="num">Fibra</th><th class="num">Proteína</th><th class="num">Sal</th>
+                    </tr></thead>
+                    <tbody>
+                        ${rows}
+                        <tr class="totals-row">
+                            <td colspan="2"><strong>Total</strong></td>
+                            <td class="num">${fmt(totals.calories)}</td>
+                            <td class="num">${fmt(totals.fat)}</td>
+                            <td class="num">${fmt(totals.satfat)}</td>
+                            <td class="num">${fmt(totals.carbs)}</td>
+                            <td class="num">${fmt(totals.sugar)}</td>
+                            <td class="num">${fmt(totals.fiber)}</td>
+                            <td class="num">${fmt(totals.protein)}</td>
+                            <td class="num">${fmt(totals.salt)}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>`;
+    }).join('');
+}
+
+function addMealItem() {
+    const container = document.getElementById('meal-items');
+    const div = document.createElement('div');
+    div.className = 'item-row';
+    div.innerHTML = `
+        <select>${data.products.map((p, i) => `<option value="${i}">${p.name}</option>`).join('')}</select>
+        <input type="number" placeholder="g" value="100" min="0" step="1">
+        <button class="btn btn-danger btn-sm" onclick="this.parentElement.remove()">✕</button>
+    `;
+    container.appendChild(div);
+}
+
+function openMealModal(idx) {
+    document.getElementById('meal-modal-title').textContent = idx !== undefined ? 'Editar Refeição' : 'Criar Refeição';
+    document.getElementById('meal-edit-index').value = idx !== undefined ? idx : -1;
+    document.getElementById('meal-name').value = idx !== undefined ? data.meals[idx].name : '';
+    const container = document.getElementById('meal-items');
+    container.innerHTML = '';
+    if (idx !== undefined) {
+        data.meals[idx].items.forEach(it => {
+            const div = document.createElement('div');
+            div.className = 'item-row';
+            div.innerHTML = `
+                <select>${data.products.map((p, i) => `<option value="${i}" ${i === it.productIndex ? 'selected' : ''}>${p.name}</option>`).join('')}</select>
+                <input type="number" placeholder="g" value="${it.quantity}" min="0" step="1">
+                <button class="btn btn-danger btn-sm" onclick="this.parentElement.remove()">✕</button>
+            `;
+            container.appendChild(div);
+        });
+    }
+    openModal('modal-meal');
+}
+
+function editMeal(idx) { openMealModal(idx); }
+
+function saveMeal() {
+    const idx = parseInt(document.getElementById('meal-edit-index').value);
+    const name = document.getElementById('meal-name').value.trim();
+    if (!name) { alert('Introduz o nome da refeição.'); return; }
+    const rows = document.querySelectorAll('#meal-items .item-row');
+    const items = Array.from(rows).map(row => ({
+        productIndex: parseInt(row.querySelector('select').value),
+        quantity: parseFloat(row.querySelector('input').value) || 0
+    })).filter(it => it.quantity > 0);
+    if (items.length === 0) { alert('Adiciona pelo menos um produto.'); return; }
+    const meal = { name, items };
+    if (idx >= 0) data.meals[idx] = meal;
+    else data.meals.push(meal);
+    saveData(); renderMeals(); closeModal('modal-meal');
+}
+
+function deleteMeal(idx) {
+    if (!confirm(`Eliminar "${data.meals[idx].name}"?`)) return;
+    data.meals.splice(idx, 1);
+    // Fix plan references
+    data.plans.forEach(pl => {
+        pl.items = pl.items.filter(it => it.mealIndex !== idx);
+        pl.items.forEach(it => { if (it.mealIndex > idx) it.mealIndex--; });
+    });
+    saveData(); renderMeals();
+}
+
+// ==================== PLANS ====================
+function calcPlanNutrition(plan) {
+    const totals = { calories:0, fat:0, satfat:0, carbs:0, sugar:0, fiber:0, protein:0, salt:0 };
+    plan.items.forEach(it => {
+        const meal = data.meals[it.mealIndex];
+        if (!meal) return;
+        const mt = calcMealNutrition(meal);
+        Object.keys(totals).forEach(k => totals[k] += mt[k]);
+    });
+    return totals;
+}
+
+function renderPlans() {
+    const container = document.getElementById('plans-container');
+    if (data.plans.length === 0) {
+        container.innerHTML = '<p style="color:#888;text-align:center;padding:40px;">Nenhum plano criado. Clica em "+ Criar Plano" para começar.</p>';
+        return;
+    }
+    container.innerHTML = data.plans.map((plan, pi) => {
+        const rows = plan.items.map(it => {
+            const meal = data.meals[it.mealIndex];
+            if (!meal) return '';
+            const mt = calcMealNutrition(meal);
+            return `<tr>
+                <td>${meal.name}</td>
+                <td class="num">${fmt(mt.calories)}</td>
+                <td class="num">${fmt(mt.fat)}</td>
+                <td class="num">${fmt(mt.satfat)}</td>
+                <td class="num">${fmt(mt.carbs)}</td>
+                <td class="num">${fmt(mt.sugar)}</td>
+                <td class="num">${fmt(mt.fiber)}</td>
+                <td class="num">${fmt(mt.protein)}</td>
+                <td class="num">${fmt(mt.salt)}</td>
+            </tr>`;
+        }).join('');
+        const totals = calcPlanNutrition(plan);
+
+        return `<div style="margin-bottom:24px;">
+            <div class="section-header">
+                <h2 style="font-size:18px;">${plan.name}</h2>
+                <div>
+                    <button class="btn btn-primary btn-sm" onclick="editPlan(${pi})">✏️ Editar</button>
+                    <button class="btn btn-danger btn-sm" onclick="deletePlan(${pi})">🗑️ Eliminar</button>
+                </div>
+            </div>
+            <div class="table-wrapper">
+                <span class="scroll-hint">← Desliza →</span>
+                <table>
+                    <thead><tr>
+                        <th>Refeição</th><th class="num">Calorias</th>
+                        <th class="num">Gord. totais</th><th class="num">Gord. sat.</th>
+                        <th class="num">Hidratos</th><th class="num">Açúcares</th>
+                        <th class="num">Fibra</th><th class="num">Proteína</th><th class="num">Sal</th>
+                    </tr></thead>
+                    <tbody>
+                        ${rows}
+                        <tr class="totals-row">
+                            <td><strong>Total Diário</strong></td>
+                            <td class="num">${fmt(totals.calories)}</td>
+                            <td class="num">${fmt(totals.fat)}</td>
+                            <td class="num">${fmt(totals.satfat)}</td>
+                            <td class="num">${fmt(totals.carbs)}</td>
+                            <td class="num">${fmt(totals.sugar)}</td>
+                            <td class="num">${fmt(totals.fiber)}</td>
+                            <td class="num">${fmt(totals.protein)}</td>
+                            <td class="num">${fmt(totals.salt)}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>`;
+    }).join('');
+}
+
+function addPlanItem() {
+    const container = document.getElementById('plan-items');
+    const div = document.createElement('div');
+    div.className = 'item-row';
+    div.innerHTML = `
+        <select>${data.meals.map((m, i) => `<option value="${i}">${m.name}</option>`).join('')}</select>
+        <button class="btn btn-danger btn-sm" onclick="this.parentElement.remove()">✕</button>
+    `;
+    container.appendChild(div);
+}
+
+function openPlanModal(idx) {
+    document.getElementById('plan-modal-title').textContent = idx !== undefined ? 'Editar Plano' : 'Criar Plano';
+    document.getElementById('plan-edit-index').value = idx !== undefined ? idx : -1;
+    document.getElementById('plan-name').value = idx !== undefined ? data.plans[idx].name : '';
+    const container = document.getElementById('plan-items');
+    container.innerHTML = '';
+    if (idx !== undefined) {
+        data.plans[idx].items.forEach(it => {
+            const div = document.createElement('div');
+            div.className = 'item-row';
+            div.innerHTML = `
+                <select>${data.meals.map((m, i) => `<option value="${i}" ${i === it.mealIndex ? 'selected' : ''}>${m.name}</option>`).join('')}</select>
+                <button class="btn btn-danger btn-sm" onclick="this.parentElement.remove()">✕</button>
+            `;
+            container.appendChild(div);
+        });
+    }
+    openModal('modal-plan');
+}
+
+function editPlan(idx) { openPlanModal(idx); }
+
+function savePlan() {
+    const idx = parseInt(document.getElementById('plan-edit-index').value);
+    const name = document.getElementById('plan-name').value.trim();
+    if (!name) { alert('Introduz o nome do plano.'); return; }
+    const rows = document.querySelectorAll('#plan-items .item-row');
+    const items = Array.from(rows).map(row => ({
+        mealIndex: parseInt(row.querySelector('select').value)
+    }));
+    if (items.length === 0) { alert('Adiciona pelo menos uma refeição.'); return; }
+    const plan = { name, items };
+    if (idx >= 0) data.plans[idx] = plan;
+    else data.plans.push(plan);
+    saveData(); renderPlans(); closeModal('modal-plan');
+}
+
+function deletePlan(idx) {
+    if (!confirm(`Eliminar "${data.plans[idx].name}"?`)) return;
+    data.plans.splice(idx, 1);
+    saveData(); renderPlans();
+}
+
+// ==================== CATEGORIES ====================
+function openCategoryModal() {
+    const container = document.getElementById('cat-list');
+    container.innerHTML = '';
+    data.categories.forEach((cat, i) => {
+        addCategoryRowWith(cat.name, cat.color);
+    });
+    openModal('modal-categories');
+}
+
+function addCategoryRow() {
+    addCategoryRowWith('', '#757575');
+}
+
+function addCategoryRowWith(name, color) {
+    const container = document.getElementById('cat-list');
+    const div = document.createElement('div');
+    div.className = 'cat-row';
+    div.innerHTML = `
+        <input type="color" value="${color}">
+        <input type="text" value="${name}" placeholder="Nome da categoria">
+        <button class="btn btn-danger btn-sm" onclick="this.parentElement.remove()">✕</button>
+    `;
+    container.appendChild(div);
+}
+
+function saveCategories() {
+    const rows = document.querySelectorAll('#cat-list .cat-row');
+    const newCats = Array.from(rows).map(row => ({
+        name: row.querySelector('input[type="text"]').value.trim(),
+        color: row.querySelector('input[type="color"]').value
+    })).filter(c => c.name);
+
+    if (newCats.length === 0) { alert('Adiciona pelo menos uma categoria.'); return; }
+
+    // Check for duplicate names
+    const names = newCats.map(c => c.name.toLowerCase());
+    if (new Set(names).size !== names.length) { alert('Existem categorias com nomes duplicados.'); return; }
+
+    // Map old category names to new ones (for renamed categories)
+    const oldNames = data.categories.map(c => c.name);
+    const newNames = newCats.map(c => c.name);
+
+    // Remove categories that no longer exist — reassign products to first category
+    data.products.forEach(p => {
+        if (!newNames.includes(p.category)) {
+            p.category = newCats[0].name;
+        }
+    });
+
+    data.categories = newCats;
+    saveData();
+    renderProducts();
+    closeModal('modal-categories');
+}
+
+// ==================== EXPORT / IMPORT / RESET ====================
+function exportData() {
+    const json = JSON.stringify(data, null, 2);
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'plano-alimentar.json';
+    a.click();
+    URL.revokeObjectURL(url);
+}
+
+function importData(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        try {
+            const imported = JSON.parse(e.target.result);
+            if (!imported.products || !Array.isArray(imported.products)) {
+                alert('Ficheiro inválido: não contém produtos.'); return;
+            }
+            if (!imported.categories) {
+                imported.categories = JSON.parse(JSON.stringify(DEFAULT_DATA.categories));
+            }
+            if (!imported.meals) imported.meals = [];
+            if (!imported.plans) imported.plans = [];
+            data = imported;
+            saveData();
+            renderProducts();
+            renderMeals();
+            renderPlans();
+            alert('Dados importados com sucesso!');
+        } catch (err) {
+            alert('Erro ao ler o ficheiro: ' + err.message);
+        }
+    };
+    reader.readAsText(file);
+    event.target.value = '';
+}
+
+// ==================== INIT ====================
+renderProducts();
+</script>
+</body>
+</html>
